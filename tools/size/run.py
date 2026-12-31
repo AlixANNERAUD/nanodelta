@@ -77,6 +77,7 @@ RUST = [
     ("Rust", "decoder", ""),
     ("Rust, heatshrink", "decoder,heatshrink", ""),
     ("Rust, heatshrink, async", "decoder,heatshrink,async", ""),
+    ("Rust, heatshrink, SHA-256 of the caller", "decoder,heatshrink,caller-sha256", ""),
     (
         "Rust, heatshrink, compact SHA-256",
         "decoder,heatshrink",
@@ -310,6 +311,9 @@ def measure_target(target, source):
             # The README says that the blocking programs hold no panic code.
             if found and "async" not in features:
                 raise SystemExit(f"{program.name} can panic: {sorted(found)}")
+            # The README says that such a program holds no software SHA-256.
+            if "caller-sha256" in features and sha256_size(target, program):
+                raise SystemExit(f"{program.name} holds code of sha2")
             if level == "s":
                 row = {
                     "name": name,

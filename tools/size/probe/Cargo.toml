@@ -8,6 +8,8 @@ publish = false
 heatshrink = ["nanodelta?/heatshrink"]
 decoder = ["dep:nanodelta"]
 async = ["decoder", "nanodelta/async", "dep:embedded-storage-async"]
+# Stands for a hardware SHA-256 engine of the caller.
+caller-sha256 = ["decoder"]
 
 [dependencies]
 embedded-storage = "0.3.1"
