@@ -5,3 +5,4 @@
 /tools/size/out
 /tools/fuzz/artifacts
 /tools/fuzz/corpus
+__pycache__/

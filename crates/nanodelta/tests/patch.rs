@@ -5,7 +5,10 @@ mod common;
 use common::*;
 use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 
-const CASES: [&str; 6] = [
+/// `micropython` holds a part of two releases of real firmware, the others are
+/// synthetic.
+const CASES: [&str; 7] = [
+    "micropython",
     "small",
     "empty-new",
     "empty-old",

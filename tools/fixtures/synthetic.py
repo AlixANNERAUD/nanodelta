@@ -1,7 +1,8 @@
 """Write the small test fixtures of `crates/nanodelta/tests/data`.
 
 The images are synthetic. The patches come from the Python tool `detools`.
-The output is the same on each run.
+The output is the same on each run. `firmware.py --slices` writes the case
+`micropython`.
 """
 
 import io
@@ -57,6 +58,8 @@ def change(seed: int, old: bytes) -> bytes:
 
 def write(case: str, old: bytes, new: bytes, patches: dict[str, dict]) -> None:
     directory = DATA / case
+    if directory.exists():
+        shutil.rmtree(directory)
     directory.mkdir(parents=True)
     (directory / "old.bin").write_bytes(old)
     (directory / "new.bin").write_bytes(new)
@@ -84,9 +87,6 @@ SUPPORTED = {
 
 
 def main() -> None:
-    if DATA.exists():
-        shutil.rmtree(DATA)
-
     old = image(1, 6000)
     new = change(2, old)
 

@@ -1,0 +1,11 @@
+[package]
+name = "apply"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+embedded-storage = "0.3.1"
+nanodelta = { path = "../../crates/nanodelta" }
+
+[workspace]
