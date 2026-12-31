@@ -261,27 +261,33 @@ fn reads_back_an_image_that_does_not_end_on_a_read() {
 
 #[test]
 fn finishes_with_a_hasher_of_the_caller() {
-    struct Wrong;
-    impl nanodelta::Sha256Hasher for Wrong {
-        fn update(&mut self, _data: &[u8]) {}
-        fn finalize(self) -> [u8; 32] {
-            [0; 32]
-        }
-    }
     let (old, new, patch) = case("small", "none");
-    let mut window = [0; 256];
-    let mut page = [0; 256];
-    let mut patcher = AsyncPatcher::new(
-        Slow(Old::with_image(&old)),
-        Slow(New::dirty(1 << 16)),
-        config(&old, &new),
-        &mut window,
-        &mut page,
-    )
-    .unwrap();
-    block_on(patcher.write(&patch)).unwrap();
+    let finish_with_wrong_or_recorder = |seen: Option<&mut Vec<u8>>| {
+        // The image does not end on a read of the new flash.
+        let mut flash = Flash::<32, 4, 4096>::dirty(new.len());
+        let mut window = [0; 256];
+        let mut page = [0; 256];
+        let mut patcher = AsyncPatcher::new(
+            Slow(Old::with_image(&old)),
+            Slow(&mut flash),
+            config(&old, &new),
+            &mut window,
+            &mut page,
+        )?;
+        block_on(patcher.write(&patch))?;
+        match seen {
+            Some(seen) => block_on(patcher.finish_with(Recorder(seen))),
+            None => block_on(patcher.finish_with(Wrong)),
+        }
+    };
+    let mut seen = Vec::new();
     assert_eq!(
-        block_on(patcher.finish_with(Wrong)),
+        finish_with_wrong_or_recorder(Some(&mut seen)),
+        Ok(new.len() as u32)
+    );
+    assert_eq!(seen, new);
+    assert_eq!(
+        finish_with_wrong_or_recorder(None),
         Err(Error::HashMismatch)
     );
 }

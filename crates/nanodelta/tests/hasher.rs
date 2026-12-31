@@ -4,31 +4,6 @@ mod common;
 
 use common::*;
 use nanodelta::{Error, Patcher, Sha256Hasher};
-use sha2::{Digest, Sha256};
-
-/// Keeps the bytes that it gets, as a hardware engine would hash them.
-struct Recorder<'a>(&'a mut Vec<u8>);
-
-impl Sha256Hasher for Recorder<'_> {
-    fn update(&mut self, data: &[u8]) {
-        self.0.extend_from_slice(data);
-    }
-
-    fn finalize(self) -> [u8; 32] {
-        Sha256::digest(self.0).into()
-    }
-}
-
-/// Gives a value that is not the SHA-256 of its input.
-struct Wrong;
-
-impl Sha256Hasher for Wrong {
-    fn update(&mut self, _data: &[u8]) {}
-
-    fn finalize(self) -> [u8; 32] {
-        [0; 32]
-    }
-}
 
 fn finish_with<H: Sha256Hasher>(name: &str, hasher: H) -> Result<u32, Failure> {
     let (old, new, patch) = case(name, "none");
