@@ -21,8 +21,8 @@ define a format.
 | Work   | Bindings, build script, callbacks, two languages     | A format of six fields and LZSS               |
 
 The Rust decoder is larger. Without the `sha2` symbols it is 4606 bytes on
-Thumb. Those symbols are only a part of the SHA-256 code, so the decoder is at
-most 1.9 times the C decoder. The format is small and the patch is hostile
+Thumb. Those symbols are only a part of the SHA-256 code, so the decoder is
+less than twice the size of the C decoder. The format is small and the patch is hostile
 input, so the choice is the Rust decoder. `tools/size` measures both. The C
 decoder does not check the hash or the new size, and writes without erasing.
 
@@ -66,8 +66,10 @@ output, so there is only one decoder. Feature `heatshrink` is on by default.
   thousands of bytes in each of its own bytes, so this limit keeps the work in
   proportion to the size of the image. `bsdiff` writes runs of more than a
   hundred such groups on repetitive images, so a limit on a run is not
-  possible. Each group except the last needs a match of more than 8 bytes, so a
-  patch from `bsdiff` stays below the limit.
+  possible. `bsdiff` writes a group only after it finds a match of more than 8 bytes,
+  and then it searches after that match. It thus writes at most one group for
+  each 9 bytes of the new image, plus one, which is below the limit. Patches
+  from `match-blocks` had at most one such group in a row in the measurements.
 - The target needs pointers of 32 bits or more.
 - After an error, the patcher refuses all calls.
 

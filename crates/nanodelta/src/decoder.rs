@@ -26,9 +26,10 @@ const COMPRESSION_HEATSHRINK: u8 = 4;
 /// for each 8 bytes of the image. Without a limit, a small patch can keep the
 /// decoder busy for a long time without output.
 ///
-/// `bsdiff` writes long runs of such groups on repetitive images. But each group
-/// except the last needs a match of more than 8 bytes of the new image, so a
-/// valid patch stays below this limit.
+/// `bsdiff` writes long runs of such groups on repetitive images. But it writes a
+/// group, empty or not, only after a new match of more than 8 bytes, and then it
+/// searches after that match. It thus writes at most one group for each 9 bytes
+/// of the new image, plus one, which is below this limit.
 const GROUPS_WITHOUT_OUTPUT: u32 = 64;
 
 /// Size of the block for reads of an old flash with a read size above 1.
