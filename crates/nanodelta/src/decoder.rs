@@ -22,10 +22,14 @@ const COMPRESSION_NONE: u8 = 0;
 #[cfg(feature = "heatshrink")]
 const COMPRESSION_HEATSHRINK: u8 = 4;
 
-/// Groups of segments in a row that can add no byte to the new image. `detools`
-/// writes a few such groups on repetitive images. Without a limit, a small patch
-/// can keep the decoder busy for a long time without output.
-const MAX_GROUPS_WITHOUT_OUTPUT: u8 = 64;
+/// Groups of segments that can add no byte to the new image, in addition to one
+/// for each 8 bytes of the image. Without a limit, a small patch can keep the
+/// decoder busy for a long time without output.
+///
+/// `bsdiff` writes long runs of such groups on repetitive images. But each group
+/// except the last needs a match of more than 8 bytes of the new image, so a
+/// valid patch stays below this limit.
+const GROUPS_WITHOUT_OUTPUT: u32 = 64;
 
 /// Size of the block for reads of an old flash with a read size above 1.
 pub(crate) const BLOCK: usize = 64;
@@ -169,8 +173,8 @@ pub(crate) struct Decoder<'a> {
     erased: u32,
     /// Value of `remaining` at the end of the last group of segments.
     group_remaining: u32,
-    /// Groups of segments in a row that added no byte to the new image.
-    groups_without_output: u8,
+    /// Groups of segments that added no byte to the new image.
+    groups_without_output: u32,
     /// Set during each call, and left set if the call does not succeed.
     failed: bool,
 }
@@ -260,12 +264,10 @@ impl<'a> Decoder<'a> {
     fn end_group(&mut self) -> Result<(), PatchError> {
         let remaining = self.remaining();
         if remaining == self.group_remaining {
-            if self.groups_without_output >= MAX_GROUPS_WITHOUT_OUTPUT {
+            self.groups_without_output = self.groups_without_output.saturating_add(1);
+            if self.groups_without_output > self.size / 8 + GROUPS_WITHOUT_OUTPUT {
                 return Err(PatchError::NoProgress);
             }
-            self.groups_without_output += 1;
-        } else {
-            self.groups_without_output = 0;
         }
         self.group_remaining = remaining;
         Ok(())

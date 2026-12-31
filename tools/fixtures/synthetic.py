@@ -56,6 +56,19 @@ def change(seed: int, old: bytes) -> bytes:
     return bytes(new)
 
 
+def repetitive(seed: int) -> tuple[bytes, bytes]:
+    """Images that repeat 16 bytes. `bsdiff` then writes long runs of groups of
+    segments that add no byte to the new image."""
+    generator = random.Random(seed)
+    unit = generator.randbytes(16)
+    old = bytearray(unit * 250)
+    old[generator.randrange(len(old))] = generator.randrange(256)
+    new = bytearray(unit * 1000)
+    for _ in range(160):
+        new[generator.randrange(len(new))] = generator.randrange(256)
+    return bytes(old), bytes(new)
+
+
 def write(case: str, old: bytes, new: bytes, patches: dict[str, dict]) -> None:
     directory = DATA / case
     if directory.exists():
@@ -127,6 +140,7 @@ def main() -> None:
             "match-blocks": {"compression": "heatshrink", "algorithm": "match-blocks"},
         },
     )
+    write("repetitive", *repetitive(96), SUPPORTED)
     write("empty-old", b"", image(3, 700), SUPPORTED)
     write("identical", old, old, SUPPORTED)
     write("unrelated", image(4, 1500), image(5, 2500), SUPPORTED)

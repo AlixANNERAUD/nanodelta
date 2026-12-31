@@ -30,7 +30,7 @@ pub enum PatchError {
     SegmentTooLong,
     /// The patch reads outside the old image.
     OldImageOutOfRange,
-    /// Too many groups of segments in a row add no byte to the new image.
+    /// Too many groups of segments add no byte to the new image.
     NoProgress,
     /// Data follows the end of the patch.
     TrailingData,

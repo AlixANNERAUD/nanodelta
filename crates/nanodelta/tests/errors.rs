@@ -106,21 +106,33 @@ fn accepts_an_integer_of_five_bytes() {
 
 #[test]
 fn limits_the_groups_that_add_no_byte() {
-    // A new image of 2 bytes: `empty` groups before each byte.
-    let data = |empty: usize| {
+    // A new image of `size` bytes: `empty` groups before each of two parts.
+    let data = |size: i64, empty: [usize; 2]| {
         let mut fields = vec![0];
-        for _ in 0..2 {
+        for (empty, extra) in empty.into_iter().zip([1, size - 1]) {
             fields.extend(std::iter::repeat_n(0, 3 * empty));
-            // No difference, one extra byte, which is zero, no adjustment.
-            fields.extend([0, 1, 0, 0]);
+            // No difference, `extra` bytes of zero, no adjustment.
+            fields.extend([0, extra]);
+            fields.extend(std::iter::repeat_n(0, extra as usize + 1));
         }
-        patch(2, &fields)
+        patch(size, &fields)
     };
-    assert_eq!(apply(&[], &data(64), 2, &[0; 2]), Ok(2));
-    assert_eq!(
-        apply(&[], &data(65), 2, &[0; 2]),
-        Err(Error::Patch(PatchError::NoProgress))
-    );
+    // One group for each 8 bytes of the new image, and 64 more.
+    for (size, limit) in [(2, 64), (80, 74)] {
+        let image = vec![0; size];
+        let size = size as i64;
+        assert_eq!(
+            apply(&[], &data(size, [limit, 0]), 100, &image),
+            Ok(size as u32)
+        );
+        for empty in [[limit + 1, 0], [limit / 2 + 1, limit / 2]] {
+            assert_eq!(
+                apply(&[], &data(size, empty), 100, &image),
+                Err(Error::Patch(PatchError::NoProgress)),
+                "{size} {empty:?}"
+            );
+        }
+    }
 }
 
 #[test]

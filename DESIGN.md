@@ -60,10 +60,13 @@ output, so there is only one decoder. Feature `heatshrink` is on by default.
   error.
 - An empty new image is valid and writes nothing. `detools` writes a stream for
   it with `match-blocks` and none with `bsdiff`. Both are valid.
-- At most 64 groups of segments in a row can add no byte to the new image. A
-  `heatshrink` stream can hold thousands of bytes in each of its own bytes, so
-  this limit keeps the work in proportion to the output. `bsdiff` patches of
-  repetitive images hold up to 5 such groups in the measurements.
+- The number of groups of segments that add no byte to the new image is at most
+  64, plus one for each 8 bytes of the image. A `heatshrink` stream can hold
+  thousands of bytes in each of its own bytes, so this limit keeps the work in
+  proportion to the size of the image. `bsdiff` writes runs of more than a
+  hundred such groups on repetitive images, so a limit on a run is not
+  possible. Each group except the last needs a match of more than 8 bytes, so a
+  patch from `bsdiff` stays below the limit.
 - The target needs pointers of 32 bits or more.
 - After an error, the patcher refuses all calls.
 

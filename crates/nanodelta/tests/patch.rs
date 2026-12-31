@@ -7,7 +7,7 @@ use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 
 /// `micropython` holds a part of two releases of real firmware, the others are
 /// synthetic.
-const CASES: [&str; 7] = [
+const CASES: [&str; 8] = [
     "micropython",
     "small",
     "empty-new",
@@ -15,6 +15,7 @@ const CASES: [&str; 7] = [
     "identical",
     "unrelated",
     "runs",
+    "repetitive",
 ];
 
 /// The patches of the case `small` that need the `heatshrink` feature.
