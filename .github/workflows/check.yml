@@ -1,0 +1,251 @@
+name: Check
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            tools/apply
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Format the Tools
+        run: |
+          for tool in apply fuzz size/probe; do
+            (cd "tools/$tool" && cargo fmt --check)
+          done
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Clippy with all Features
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Clippy without default Features
+        run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+
+      - name: Clippy for tools/apply
+        run: cargo clippy --manifest-path tools/apply/Cargo.toml --all-targets -- -D warnings
+
+      - name: Documentation
+        run: cargo doc --workspace --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Test with all Features
+        run: cargo test --workspace --all-features
+
+      - name: Test without default Features
+        run: cargo test --workspace --no-default-features
+
+      - name: Test optimized
+        run: cargo test --workspace --release --all-features
+
+  msrv:
+    runs-on: ubuntu-latest
+    env:
+      MISE_ENV: msrv
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Test with all Features
+        run: cargo test --workspace --all-features
+
+  embedded:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target:
+          - thumbv7em-none-eabihf
+          - riscv32imc-unknown-none-elf
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build without default Features
+        run: cargo build -p nanodelta --target ${{ matrix.target }} --no-default-features
+
+      - name: Build
+        run: cargo build -p nanodelta --target ${{ matrix.target }}
+
+      - name: Build with all Features
+        run: cargo build -p nanodelta --target ${{ matrix.target }} --all-features
+
+  interoperability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/apply
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build tools/apply
+        run: cargo build --release
+        working-directory: tools/apply
+
+      - name: Compare the committed Test Data
+        working-directory: tools/fixtures
+        run: |
+          uv run synthetic.py
+          git diff --exit-code -- ../../crates/nanodelta/tests/data
+          untracked="$(git ls-files --others --exclude-standard -- ../../crates/nanodelta/tests/data)"
+          if [ -n "$untracked" ]; then
+            echo "::error::synthetic.py wrote files that are not committed:"
+            echo "$untracked"
+            exit 1
+          fi
+
+      - uses: actions/cache@v5
+        with:
+          path: tools/fixtures/out/downloads
+          key: firmware-${{ hashFiles('tools/fixtures/firmware.py') }}
+
+      - name: Apply Patches between public Firmware Releases
+        run: uv run firmware.py
+        working-directory: tools/fixtures
+
+      - name: Compare with detools on changed Patches
+        run: uv run compare.py 20000
+        working-directory: tools/fixtures
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - name: Install the nightly Toolchain
+        run: rustup toolchain install nightly --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/fuzz
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo-fuzz
+        run: command -v cargo-fuzz || cargo install --locked cargo-fuzz
+
+      - name: Build the Fuzz Targets
+        run: cargo +nightly fuzz build --fuzz-dir tools/fuzz
+
+      - name: Create the Corpus Directories
+        run: mkdir -p tools/fuzz/corpus/decoder tools/fuzz/corpus/heatshrink
+
+      - name: Fuzz the Decoder
+        run: >-
+          cargo +nightly fuzz run --fuzz-dir tools/fuzz decoder
+          tools/fuzz/corpus/decoder crates/nanodelta/tests/data/*/
+          -- -max_total_time=60 -rss_limit_mb=1024
+
+      - name: Fuzz heatshrink
+        run: >-
+          cargo +nightly fuzz run --fuzz-dir tools/fuzz heatshrink
+          tools/fuzz/corpus/heatshrink
+          -- -max_total_time=60 -rss_limit_mb=1024
+
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - name: Install the C Toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/size/probe
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Measure the Size
+        run: uv run run.py
+        working-directory: tools/size
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Package
+        run: cargo package -p nanodelta
+
+  ci:
+    needs: [lint, test, msrv, embedded, interoperability, fuzz, size, package]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every needed Job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | python3 -c "
+          import json, sys
+          results = {name: job['result'] for name, job in json.load(sys.stdin).items()}
+          print(results)
+          sys.exit(any(result != 'success' for result in results.values()))
+          "
