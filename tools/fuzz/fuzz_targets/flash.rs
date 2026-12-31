@@ -15,7 +15,10 @@ impl<const R: usize> ReadNorFlash for Flash<R> {
 
     fn read(&mut self, offset: u32, bytes: &mut [u8]) -> Result<(), Self::Error> {
         let offset = offset as usize;
-        assert!(offset.is_multiple_of(R) && bytes.len().is_multiple_of(R), "unaligned read");
+        assert!(
+            offset.is_multiple_of(R) && bytes.len().is_multiple_of(R),
+            "unaligned read"
+        );
         // The patcher must never read outside the flash.
         bytes.copy_from_slice(&self.data[offset..offset + bytes.len()]);
         Ok(())
