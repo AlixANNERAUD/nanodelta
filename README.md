@@ -81,15 +81,15 @@ Measured on 2026-12-31 with `rustc` 1.100.0, `opt-level = "s"`, LTO, one codegen
 
 | Program                             | Thumb flash | RISC-V flash | Thumb stack | RISC-V stack |
 |-------------------------------------|------------:|-------------:|------------:|-------------:|
-| `Patcher` without `heatshrink`      |       11476 |        15450 |         728 |          848 |
-| `Patcher`                           |       11810 |        16092 |         768 |          880 |
-| `AsyncPatcher`                      |       12254 |        16670 |        1352 |         1488 |
-| `Patcher` with compact SHA-256      |        5146 |         4858 |         952 |          936 |
+| `Patcher` without `heatshrink`      |       11494 |        15538 |         728 |          848 |
+| `Patcher`                           |       11862 |        16168 |         784 |          896 |
+| `AsyncPatcher`                      |       12326 |        16720 |        1392 |         1520 |
+| `Patcher` with compact SHA-256      |        5198 |         4934 |         968 |          952 |
 
 Thumb is `thumbv7em-none-eabihf`. RISC-V is `riscv32imc-unknown-none-elf`.
 
 - Flash is what the program adds to a program that only has the flash driver.
-- Stack includes the patcher and, for `AsyncPatcher`, its futures. The patcher itself is 144 bytes, or 128 bytes without `heatshrink`.
+- Stack includes the patcher and, for `AsyncPatcher`, its futures. The patcher itself is 152 bytes, or 128 bytes without `heatshrink`.
 - Stack does not include your buffers: here 256 bytes of window and 1024 bytes of page.
 
 SHA-256 is most of the flash: 7280 bytes on Thumb and 12028 bytes on RISC-V.
