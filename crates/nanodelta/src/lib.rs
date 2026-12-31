@@ -44,12 +44,16 @@
 #![no_std]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+#[cfg(feature = "async")]
+mod asynch;
 mod blocking;
 mod decoder;
 mod error;
 #[cfg(feature = "heatshrink")]
 mod heatshrink;
 
+#[cfg(feature = "async")]
+pub use asynch::AsyncPatcher;
 pub use blocking::Patcher;
 pub use error::{Error, PatchError, SetupError};
 
