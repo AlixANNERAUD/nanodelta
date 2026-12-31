@@ -54,7 +54,7 @@ The library rebuilds an image. It does not do these tasks:
 > [!CAUTION]
 > Get the SHA-256 from a source that you trust, for example a signed manifest.
 > The library writes the flash while it reads the patch, and it checks the hash at the end.
-> If `finish` returns an error, the new area holds wrong data. Do not start it.
+> If `finish` or `finish_with` returns an error, the new area holds wrong data. Do not start it.
 
 ## Your own SHA-256
 
@@ -89,7 +89,8 @@ fn finish<O: ReadNorFlash, N: NorFlash>(
 A program that never calls `finish` does not contain the software SHA-256.
 
 - The patcher trusts the result of your implementation. Test it: a wrong one can accept a wrong image.
-- `update` and `finalize` are synchronous and return no error, also with `AsyncPatcher`.
+- `update` and `finalize` are synchronous and return no error, also with `AsyncPatcher`. If your engine fails, return zeros from `finalize`: the result is then `HashMismatch`.
+- The patcher can drop your implementation without a call of `finalize`. Release the engine in `Drop`.
 
 ## Flash and buffers
 
@@ -105,7 +106,7 @@ A program that never calls `finish` does not contain the software SHA-256.
 
 A patch that ends early is an error. A byte after the end of the patch is an error.
 After an error, the patcher refuses all calls.
-A wrong old image is found only by `finish`, after the new area holds the wrong result.
+A wrong old image is found only by `finish` or `finish_with`, after the new area holds the wrong result.
 The patcher also limits the groups of segments that add no byte: 64, and one more for each 8 bytes of the new image. This bounds the work of a hostile patch. Patches from `bsdiff`, the default algorithm of `detools`, stay below the limit.
 
 An interrupted update starts again from the first byte of the patch. The old image did not change, so this is safe. The library saves no state.

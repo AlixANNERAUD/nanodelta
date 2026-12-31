@@ -98,6 +98,8 @@ impl<'a, O: ReadNorFlash, N: NorFlash> Patcher<'a, O, N> {
     ///
     /// A program that calls only this function does not contain the software
     /// SHA-256.
+    ///
+    /// On an error, do not start the new image.
     pub fn finish_with<H: Sha256Hasher>(
         mut self,
         mut hasher: H,

@@ -57,7 +57,10 @@ SHA-256 engine. The patcher computes the hash only at the end, so `finish_with`
 takes the implementation there. The patcher type gets no parameter, and the
 caller holds the engine only during this call. The `sha2` crate stays a
 dependency: the linker removes its code from a program that does not call
-`finish`, and `tools/size` checks this.
+`finish`, and `tools/size` checks this for `Patcher`.
+
+The trait returns no error. An engine that fails returns a value that does not
+match, so the result is `HashMismatch`. This keeps `Error` as it is.
 
 The trait is part of this crate. The traits of the `digest` crate would make its
 version a part of the public interface.
