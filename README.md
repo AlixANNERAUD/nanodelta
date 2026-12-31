@@ -65,7 +65,8 @@ The library rebuilds an image. It does not do these tasks:
 - `finish` reads the new image back from flash before it compares the SHA-256.
 - `window` holds the `heatshrink` window. Its size is 2 to the power of the window setting of the patch: 256 bytes by default.
 - `page` holds bytes of the new image before each write. Its size must be a multiple of the write size and of the read size of `new`. A larger page gives fewer flash operations.
-- The read size of `old` must divide 64.
+- The read size of `old` must divide 64. A larger one does not compile.
+- The target needs pointers of 32 bits or more.
 
 A patch that ends early is an error. A byte after the end of the patch is an error.
 After an error, the patcher refuses all calls.

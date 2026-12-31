@@ -6,8 +6,9 @@ use crate::{Config, Error, PatchError};
 
 /// [`Patcher`](crate::Patcher) for the traits of `embedded-storage-async`.
 ///
-/// If a future of [`write`](Self::write) is dropped before it completes, the
-/// patcher refuses all later calls.
+/// If a future of [`write`](Self::write) is dropped after its first poll and
+/// before it completes, the patcher refuses all later calls. A future that was
+/// never polled did nothing: give its chunk again.
 pub struct AsyncPatcher<'a, O, N> {
     old: O,
     new: N,

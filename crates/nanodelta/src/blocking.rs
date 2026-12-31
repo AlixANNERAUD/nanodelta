@@ -8,10 +8,15 @@ use crate::{Config, Error, PatchError};
 ///
 /// Give the patch to [`write`](Self::write) in chunks of any size, then call
 /// [`finish`](Self::finish). The new image starts at offset 0 of `new`, and
-/// the old image at offset 0 of `old`. The two must not share flash.
+/// the old image at offset 0 of `old`. Give two partitions that do not
+/// overlap, not two views of the same bytes.
 ///
 /// The patcher erases each block of `new` just before the first write to it.
 /// After an error, it refuses all calls.
+///
+/// A wrong old image is found only by `finish`, after the new image is in
+/// `new`. The read size of `old` must divide 64: a larger one does not
+/// compile.
 pub struct Patcher<'a, O, N> {
     old: O,
     new: N,

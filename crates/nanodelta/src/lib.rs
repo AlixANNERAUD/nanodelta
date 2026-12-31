@@ -44,6 +44,10 @@
 #![no_std]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+// The sizes of the patch format are 32-bit values, which become `usize` values.
+#[cfg(target_pointer_width = "16")]
+compile_error!("nanodelta needs a target with pointers of 32 bits or more");
+
 #[cfg(feature = "async")]
 mod asynch;
 mod blocking;
