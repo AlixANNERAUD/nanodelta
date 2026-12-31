@@ -1,0 +1,7 @@
+/target
+/tools/*/target
+/tools/*/.venv
+/tools/fixtures/out
+/tools/size/out
+/tools/fuzz/artifacts
+/tools/fuzz/corpus

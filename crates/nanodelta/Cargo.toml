@@ -1,0 +1,36 @@
+[package]
+name = "nanodelta"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Allocation-free decoder of detools firmware patches: rebuild a new image from the old image and a small patch."
+documentation = "https://docs.rs/nanodelta"
+readme = "README.md"
+keywords = ["firmware", "ota", "delta", "embedded", "no-std"]
+categories = ["embedded", "no-std", "no-std::no-alloc", "compression"]
+exclude = ["tests/data"]
+
+[features]
+default = ["heatshrink"]
+## Read patches compressed with heatshrink.
+heatshrink = []
+## `AsyncPatcher`, for the `embedded-storage-async` traits.
+async = ["dep:embedded-storage-async"]
+
+[dependencies]
+embedded-storage.workspace = true
+embedded-storage-async = { workspace = true, optional = true }
+sha2.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
