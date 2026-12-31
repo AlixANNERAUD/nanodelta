@@ -38,6 +38,8 @@ STRICTER = {
     # `detools` accepts a position outside the old image until it reads there,
     # and moves a negative position to zero.
     "OldImageOutOfRange": "a position is outside the old image",
+    # `detools` accepts any number of groups of segments that add no byte.
+    "NoProgress": "too many groups of segments add no byte",
     # `detools` accepts a `heatshrink` lookahead as long as the window.
     "HeatshrinkHeader": "the heatshrink header is invalid",
 }

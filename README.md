@@ -69,6 +69,8 @@ The library rebuilds an image. It does not do these tasks:
 
 A patch that ends early is an error. A byte after the end of the patch is an error.
 After an error, the patcher refuses all calls.
+A wrong old image is found only by `finish`, after the new area holds the wrong result.
+The patcher also refuses a patch with more than 64 groups of segments in a row that add no byte. `detools` writes at most a few.
 
 An interrupted update starts again from the first byte of the patch. The old image did not change, so this is safe. The library saves no state.
 

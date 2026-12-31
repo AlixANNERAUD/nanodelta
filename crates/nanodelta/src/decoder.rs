@@ -22,6 +22,11 @@ const COMPRESSION_NONE: u8 = 0;
 #[cfg(feature = "heatshrink")]
 const COMPRESSION_HEATSHRINK: u8 = 4;
 
+/// Groups of segments in a row that can add no byte to the new image. `detools`
+/// writes a few such groups on repetitive images. Without a limit, a small patch
+/// can keep the decoder busy for a long time without output.
+const MAX_GROUPS_WITHOUT_OUTPUT: u8 = 64;
+
 /// Size of the block for reads of an old flash with a read size above 1.
 pub(crate) const BLOCK: usize = 64;
 
@@ -162,6 +167,10 @@ pub(crate) struct Decoder<'a> {
     old_bytes: usize,
     /// Bytes of the new flash that are erased.
     erased: u32,
+    /// Value of `remaining` at the end of the last group of segments.
+    group_remaining: u32,
+    /// Groups of segments in a row that added no byte to the new image.
+    groups_without_output: u8,
     /// Set during each call, and left set if the call does not succeed.
     failed: bool,
 }
@@ -199,6 +208,8 @@ impl<'a> Decoder<'a> {
             position: 0,
             old_bytes: 0,
             erased: 0,
+            group_remaining: 0,
+            groups_without_output: 0,
             failed: false,
         })
     }
@@ -245,6 +256,21 @@ impl<'a> Decoder<'a> {
         }
     }
 
+    /// Counts the groups of segments that add no byte.
+    fn end_group(&mut self) -> Result<(), PatchError> {
+        let remaining = self.remaining();
+        if remaining == self.group_remaining {
+            if self.groups_without_output >= MAX_GROUPS_WITHOUT_OUTPUT {
+                return Err(PatchError::NoProgress);
+            }
+            self.groups_without_output += 1;
+        } else {
+            self.groups_without_output = 0;
+        }
+        self.group_remaining = remaining;
+        Ok(())
+    }
+
     fn done(&mut self) -> Result<(), PatchError> {
         if !self.stream.is_finished() {
             return Err(PatchError::TrailingData);
@@ -289,6 +315,7 @@ impl<'a> Decoder<'a> {
                         return Err(PatchError::NewImageTooLarge { size });
                     }
                     self.size = size;
+                    self.group_remaining = size;
                     self.state = State::Stream { compression };
                 }
                 State::Stream { compression } => {
@@ -395,6 +422,7 @@ impl<'a> Decoder<'a> {
                         .and_then(|position| u32::try_from(position).ok())
                         .filter(|position| *position <= self.config.old_size)
                         .ok_or(PatchError::OldImageOutOfRange)?;
+                    self.end_group()?;
                     if self.remaining() == 0 {
                         self.done()?;
                     } else {

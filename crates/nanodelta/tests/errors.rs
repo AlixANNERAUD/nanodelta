@@ -92,6 +92,25 @@ fn checks_each_size_before_it_uses_it() {
 }
 
 #[test]
+fn limits_the_groups_that_add_no_byte() {
+    // A new image of 2 bytes: `empty` groups before each byte.
+    let data = |empty: usize| {
+        let mut fields = vec![0];
+        for _ in 0..2 {
+            fields.extend(std::iter::repeat_n(0, 3 * empty));
+            // No difference, one extra byte, which is zero, no adjustment.
+            fields.extend([0, 1, 0, 0]);
+        }
+        patch(2, &fields)
+    };
+    assert_eq!(apply(&[], &data(64), 2, &[0; 2]), Ok(2));
+    assert_eq!(
+        apply(&[], &data(65), 2, &[0; 2]),
+        Err(Error::Patch(PatchError::NoProgress))
+    );
+}
+
+#[test]
 fn checks_the_stream_of_an_empty_new_image() {
     let cases: [(&[u8], Option<PatchError>); 6] = [
         (&[0x00, 0x00], None),

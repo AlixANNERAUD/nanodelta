@@ -30,6 +30,8 @@ pub enum PatchError {
     SegmentTooLong,
     /// The patch reads outside the old image.
     OldImageOutOfRange,
+    /// Too many groups of segments in a row add no byte to the new image.
+    NoProgress,
     /// Data follows the end of the patch.
     TrailingData,
     /// The patch ended before the new image was complete.
@@ -56,6 +58,7 @@ impl fmt::Display for PatchError {
             Self::OldImageOutOfRange => {
                 formatter.write_str("the patch reads outside the old image")
             }
+            Self::NoProgress => formatter.write_str("too many segments add no byte"),
             Self::TrailingData => formatter.write_str("data follows the end of the patch"),
             Self::Incomplete => formatter.write_str("the patch ends too early"),
         }
