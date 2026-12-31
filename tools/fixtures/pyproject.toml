@@ -1,0 +1,8 @@
+[project]
+name = "nanodelta-fixtures"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["detools==0.53.1"]
+
+[tool.uv]
+package = false
