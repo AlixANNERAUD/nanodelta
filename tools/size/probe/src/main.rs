@@ -246,6 +246,9 @@ extern "C" fn start() -> ! {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+// The body differs from that of `panicked`, so that the compiler does not merge
+// the two functions.
+#[allow(clippy::empty_loop)]
 extern "C" fn halt() -> ! {
     loop {}
 }

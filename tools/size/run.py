@@ -305,7 +305,11 @@ def measure_target(target, source):
             program = build_rust(target, features, level, rustflags)
             flash[level] = flash_size(program) - flash_size(base)
             measured = measure(target, program, "heatshrink" in features)
-            panics.setdefault(name, set()).update(panic_symbols(target, program))
+            found = panic_symbols(target, program)
+            panics.setdefault(name, set()).update(found)
+            # The README says that the blocking programs hold no panic code.
+            if found and "async" not in features:
+                raise SystemExit(f"{program.name} can panic: {sorted(found)}")
             if level == "s":
                 row = {
                     "name": name,
@@ -373,7 +377,8 @@ All sizes are in bytes.
 - Stack is the deepest use of the whole program at level `s`, with `finish` and
   its SHA-256 read-back. The Rust patcher and its futures are on this stack.
   The C state is static, so its stack does not include it. The stack does not
-  include the window and the page.
+  include the window and the page. It is the deepest byte that the program
+  wrote: reserved bytes that it did not write do not count.
 - `s` and `z` are the levels of `rustc`. For C they are `-Os` and `-Oz`.
 - `panicked` is the panic handler of the probe: a program that holds it can
   panic. In the async program, the panics are the checks that the compiler adds

@@ -45,8 +45,11 @@ jobs:
       - name: Clippy without default Features
         run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
 
-      - name: Clippy for tools/apply
-        run: cargo clippy --manifest-path tools/apply/Cargo.toml --all-targets -- -D warnings
+      - name: Clippy for the Tools
+        run: |
+          cargo clippy --manifest-path tools/apply/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --manifest-path tools/fuzz/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --manifest-path tools/size/probe/Cargo.toml --target thumbv7em-none-eabihf --features decoder,heatshrink,async -- -D warnings
 
       - name: Documentation
         run: cargo doc --workspace --no-deps --all-features
@@ -155,8 +158,10 @@ jobs:
           key: firmware-${{ hashFiles('tools/fixtures/firmware.py') }}
 
       - name: Apply Patches between public Firmware Releases
-        run: uv run firmware.py
         working-directory: tools/fixtures
+        run: |
+          uv run firmware.py --slices
+          git diff --exit-code -- ../../crates/nanodelta/tests/data
 
       - name: Compare with detools on changed Patches
         run: uv run compare.py 20000
@@ -213,7 +218,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tools/size/probe
+          workspaces: tools/size/probe -> ../out/target
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Measure the Size
