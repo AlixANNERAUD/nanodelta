@@ -258,3 +258,30 @@ fn reads_back_an_image_that_does_not_end_on_a_read() {
     assert_eq!(block_on(patcher.finish()), Ok(new.len() as u32));
     assert_eq!(flash.data[..new.len()], new);
 }
+
+#[test]
+fn finishes_with_a_hasher_of_the_caller() {
+    struct Wrong;
+    impl nanodelta::Sha256Hasher for Wrong {
+        fn update(&mut self, _data: &[u8]) {}
+        fn finalize(self) -> [u8; 32] {
+            [0; 32]
+        }
+    }
+    let (old, new, patch) = case("small", "none");
+    let mut window = [0; 256];
+    let mut page = [0; 256];
+    let mut patcher = AsyncPatcher::new(
+        Slow(Old::with_image(&old)),
+        Slow(New::dirty(1 << 16)),
+        config(&old, &new),
+        &mut window,
+        &mut page,
+    )
+    .unwrap();
+    block_on(patcher.write(&patch)).unwrap();
+    assert_eq!(
+        block_on(patcher.finish_with(Wrong)),
+        Err(Error::HashMismatch)
+    );
+}
