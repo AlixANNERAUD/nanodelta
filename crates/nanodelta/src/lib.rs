@@ -57,6 +57,11 @@ pub use asynch::AsyncPatcher;
 pub use blocking::Patcher;
 pub use error::{Error, PatchError, SetupError};
 
+/// Compiles the example of the README with the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct Readme;
+
 /// The facts about an update that do not come from the patch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
