@@ -1,0 +1,8 @@
+[project]
+name = "nanodelta-size"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["pyelftools==0.33", "unicorn==2.1.4"]
+
+[tool.uv]
+package = false

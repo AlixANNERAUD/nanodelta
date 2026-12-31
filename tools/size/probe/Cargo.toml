@@ -1,0 +1,23 @@
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+heatshrink = ["nanodelta?/heatshrink"]
+decoder = ["dep:nanodelta"]
+async = ["decoder", "nanodelta/async", "dep:embedded-storage-async"]
+
+[dependencies]
+embedded-storage = "0.3.1"
+embedded-storage-async = { version = "0.4.1", optional = true }
+nanodelta = { path = "../../../crates/nanodelta", default-features = false, optional = true }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]
