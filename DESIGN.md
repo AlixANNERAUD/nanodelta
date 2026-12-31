@@ -12,7 +12,7 @@ define a format.
 
 |        | Safe wrapper around the C decoder of `detools`       | Decoder in Rust                               |
 |--------|------------------------------------------------------|-----------------------------------------------|
-| Flash  | 2404 bytes on Thumb, before the wrapper and checks   | 5198 bytes with a compact SHA-256 check       |
+| Flash  | 2404 bytes on Thumb, before the wrapper and checks   | 5222 bytes with a compact SHA-256 check       |
 | RAM    | 640 bytes of static state, 428 bytes of stack        | 968 bytes of stack, plus window and page      |
 | Window | 8 and 7 bits only, fixed at compile time             | 4 to 15 bits, read from the patch             |
 | Safety | `unsafe` calls and callbacks, C code reads the patch | No `unsafe`, no panic                         |
@@ -20,8 +20,9 @@ define a format.
 | Limits | The wrapper must add the size limit and the hash     | Checks are part of the decoder                |
 | Work   | Bindings, build script, callbacks, two languages     | A format of six fields and LZSS               |
 
-The Rust decoder is larger. Without the SHA-256 code it is 4582 bytes on Thumb,
-which is 1.9 times the C decoder. The format is small and the patch is hostile
+The Rust decoder is larger. Without the `sha2` symbols it is 4606 bytes on
+Thumb. Those symbols are only a part of the SHA-256 code, so the decoder is at
+most 1.9 times the C decoder. The format is small and the patch is hostile
 input, so the choice is the Rust decoder. `tools/size` measures both. The C
 decoder does not check the hash or the new size, and writes without erasing.
 
