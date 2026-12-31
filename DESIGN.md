@@ -1,0 +1,69 @@
+# Design
+
+## Scope
+
+`nanodelta` rebuilds a new firmware image on the device. The input is the old
+image and a patch from the Python tool
+[`detools`](https://github.com/eerimoq/detools). The library reads the
+`sequential` patch type, with compression `none` or `heatshrink`. It does not
+define a format.
+
+## C wrapper or Rust decoder
+
+|        | Safe wrapper around the C decoder of `detools`                   | Decoder in Rust                        |
+|--------|------------------------------------------------------------------|----------------------------------------|
+| Flash  | 2492 bytes of `.text` on Thumb, before the wrapper and its checks | Same order of size                     |
+| RAM    | 640 bytes of state, with a 256-byte window                       | The caller gives the window and a page |
+| Window | 8 and 7 bits only, fixed at compile time                         | 4 to 15 bits, read from the patch      |
+| Safety | `unsafe` calls and callbacks, C code reads the hostile patch     | No `unsafe`, no panic                  |
+| Build  | Needs a C compiler and C headers for each target                 | `cargo build`                          |
+| Limits | The wrapper must add the limit on the new size and the hash      | Checks are part of the decoder         |
+| Work   | Bindings, build script, callbacks, checks, two languages         | A format of six fields and LZSS        |
+
+The format is small, so the choice is the Rust decoder. `tools/size` measures
+both.
+
+The crate also has its own `heatshrink` decoder. `heatshrink` 0.2.0 needs the
+whole input in memory. `embedded-heatshrink` 0.1.0 needs `alloc`.
+`heatshrink-lib` 1.0.0 fixes the window and lookahead sizes at compile time,
+but the patch gives them at run time.
+
+## Public interface
+
+```rust
+pub struct Config { pub old_size: u32, pub max_new_size: u32, pub sha256: [u8; 32] }
+
+impl<O: ReadNorFlash, N: NorFlash> Patcher<'_, O, N> {
+    pub fn new(old: O, new: N, config: Config, window: &mut [u8], page: &mut [u8]) -> Result<Self, _>;
+    pub fn write(&mut self, patch: &[u8]) -> Result<(), _>; // Chunks of any size.
+    pub fn finish(self) -> Result<u32, _>;                  // Size of the new image.
+}
+```
+
+`AsyncPatcher` (feature `async`) has the same functions with the
+`embedded-storage-async` traits. Both drive one core that does no input or
+output, so there is only one decoder. Feature `heatshrink` is on by default.
+
+## Rules
+
+- The library only reads `old`. It never writes outside `new`.
+- The new size in the patch header must not exceed `max_new_size`. Each segment
+  must fit in the rest of the new image and of the old image. These checks come
+  before the read or the write.
+- The library erases each block of `new` just before the first write to it. It
+  pads the last write with `0xFF`.
+- `finish` reads the new image back from flash and compares its SHA-256. This
+  also finds a write that failed without an error.
+- A patch that ends early is an error. A byte after the end of the patch is an
+  error. An empty new image is valid and writes nothing.
+- After an error, the patcher refuses all calls.
+
+## Left out
+
+- **Saved state for a restart.** A restart is safe: the old image does not
+  change, and the caller applies the patch again. A saved state needs a
+  versioned format, an integrity check, a second parser for hostile input and
+  more flash writes. It only saves the time of one patch.
+- **In-place and `hdiffpatch` patches**, other compressions and data formats
+  (`--data-format`). Each one has a specific error.
+- **Download, signature check and slot selection.** The application does these.
