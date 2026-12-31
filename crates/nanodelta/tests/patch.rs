@@ -32,6 +32,12 @@ fn patches(case: &str) -> Vec<&'static str> {
         if case == "small" {
             patches.extend(HEATSHRINK_VARIANTS);
         }
+        if case == "empty-new" {
+            patches.push("match-blocks");
+        }
+    }
+    if case == "empty-new" {
+        patches.insert(0, "match-blocks-none");
     }
     patches
 }

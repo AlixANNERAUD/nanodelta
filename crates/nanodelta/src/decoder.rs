@@ -123,6 +123,10 @@ enum State {
     NewSize {
         compression: u8,
     },
+    /// The start of the compressed stream. An empty new image can omit it.
+    Stream {
+        compression: u8,
+    },
     #[cfg(feature = "heatshrink")]
     HeatshrinkHeader,
     DataFormatSize,
@@ -285,10 +289,11 @@ impl<'a> Decoder<'a> {
                         return Err(PatchError::NewImageTooLarge { size });
                     }
                     self.size = size;
-                    // An empty new image has no stream.
-                    if size == 0 {
-                        self.done()?;
-                        continue;
+                    self.state = State::Stream { compression };
+                }
+                State::Stream { compression } => {
+                    if input.is_empty() {
+                        return Ok(Step::NeedInput);
                     }
                     self.state = match compression {
                         #[cfg(feature = "heatshrink")]
@@ -454,6 +459,8 @@ impl<'a> Decoder<'a> {
     pub(crate) fn complete_size(&self) -> Result<u32, PatchError> {
         match self.state {
             State::Done => Ok(self.size),
+            // `bsdiff` writes no stream for an empty new image.
+            State::Stream { .. } if self.size == 0 => Ok(0),
             _ => Err(PatchError::Incomplete),
         }
     }

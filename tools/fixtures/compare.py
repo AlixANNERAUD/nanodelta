@@ -49,6 +49,8 @@ SEEDS = [
     ("small", "heatshrink-w11-l4"),
     ("empty-new", "none"),
     ("empty-new", "heatshrink"),
+    ("empty-new", "match-blocks-none"),
+    ("empty-new", "match-blocks"),
     ("empty-old", "none"),
     ("identical", "heatshrink"),
     ("runs", "none"),
@@ -122,9 +124,9 @@ def check(job: tuple[int, str, str, bytes]) -> tuple[str, str | None]:
     if accepted:
         return "other image", f"{label}: {answer}, the images differ"
     error = re.sub(r"^error Patch\((\w+).*", r"\1", answer)
-    # `detools` ignores the compression of an empty new image.
-    if error == "Compression" and expected == b"":
-        return "stricter: an empty image with an unsupported compression", None
+    # `detools` ignores all bytes after a new size of zero.
+    if expected == b"" and answer.startswith("error Patch("):
+        return "stricter: a changed stream of an empty image", None
     if error not in STRICTER:
         return "refused", f"{label}: detools accepts it, nanodelta says {answer}"
     return f"stricter: {STRICTER[error]}", None

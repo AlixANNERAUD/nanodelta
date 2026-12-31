@@ -116,7 +116,17 @@ def main() -> None:
             },
         },
     )
-    write("empty-new", old, b"", SUPPORTED)
+    # With `match-blocks`, `detools` writes a stream for an empty new image.
+    write(
+        "empty-new",
+        old,
+        b"",
+        {
+            **SUPPORTED,
+            "match-blocks-none": {"compression": "none", "algorithm": "match-blocks"},
+            "match-blocks": {"compression": "heatshrink", "algorithm": "match-blocks"},
+        },
+    )
     write("empty-old", b"", image(3, 700), SUPPORTED)
     write("identical", old, old, SUPPORTED)
     write("unrelated", image(4, 1500), image(5, 2500), SUPPORTED)

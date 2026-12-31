@@ -92,6 +92,22 @@ fn checks_each_size_before_it_uses_it() {
 }
 
 #[test]
+fn checks_the_stream_of_an_empty_new_image() {
+    let cases: [(&[u8], Option<PatchError>); 6] = [
+        (&[0x00, 0x00], None),
+        (&[0x00, 0x00, 0, 0, 0, 0], None),
+        (&[0x00, 0x00, 0], Some(PatchError::Incomplete)),
+        (&[0x00, 0x00, 0, 1], Some(PatchError::SegmentTooLong)),
+        (&[0x00, 0x00, 0, 0, 1], Some(PatchError::SegmentTooLong)),
+        (&[0x00, 0x00, 0, 0, 0, 0, 0], Some(PatchError::TrailingData)),
+    ];
+    for (data, error) in cases {
+        let expected = error.map_or(Ok(0), |error| Err(Error::Patch(error)));
+        assert_eq!(apply(&[], data, 0, &[]), expected, "{data:?}");
+    }
+}
+
+#[test]
 fn refuses_the_padding_bit_and_unknown_compressions() {
     assert_eq!(
         applied(&[0x80, 0x00]),
@@ -183,7 +199,7 @@ fn refuses_a_patch_cut_at_any_place() {
 
 #[test]
 fn refuses_data_after_the_end_of_the_patch() {
-    for name in ["small", "empty-new", "empty-old", "identical", "runs"] {
+    for name in ["small", "empty-old", "identical", "runs"] {
         for patch_name in ["none", "heatshrink"] {
             if patch_name == "heatshrink" && !cfg!(feature = "heatshrink") {
                 continue;

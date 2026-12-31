@@ -57,8 +57,9 @@ output, so there is only one decoder. Feature `heatshrink` is on by default.
 - `finish` reads the new image back from flash and compares its SHA-256. This
   also finds a write that failed without an error.
 - A patch that ends early is an error. A byte after the end of the patch is an
-  error. An empty new image is valid and writes nothing.
-- After an error, the patcher refuses all calls.
+  error.
+- An empty new image is valid and writes nothing. `detools` writes a stream for
+  it with `match-blocks` and none with `bsdiff`. Both are valid.
 
 ## Left out
 
