@@ -112,7 +112,6 @@ fn erases_only_what_the_new_image_needs_and_pads_with_ff() {
         64,
     )
     .unwrap();
-    let written = new.len().next_multiple_of(256);
     let erased = new.len().next_multiple_of(1024);
     assert_eq!(flash.erases, new.len().div_ceil(1024));
     assert!(
@@ -121,7 +120,6 @@ fn erases_only_what_the_new_image_needs_and_pads_with_ff() {
             .all(|byte| *byte == 0xff)
     );
     assert!(flash.data[erased..].iter().all(|byte| *byte == 0x00));
-    assert!(written <= erased);
 }
 
 #[test]

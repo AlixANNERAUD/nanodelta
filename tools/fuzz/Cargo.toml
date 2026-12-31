@@ -1,0 +1,30 @@
+[package]
+name = "fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+embedded-storage = "0.3.1"
+libfuzzer-sys = "0.4"
+nanodelta = { path = "../../crates/nanodelta" }
+sha2 = { version = "0.11", default-features = false }
+
+[[bin]]
+name = "decoder"
+path = "fuzz_targets/decoder.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "heatshrink"
+path = "fuzz_targets/heatshrink.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
