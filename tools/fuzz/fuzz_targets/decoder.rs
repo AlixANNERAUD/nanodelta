@@ -45,13 +45,12 @@ fuzz_target!(|patch: &[u8]| {
     let chunk = 1 + patch.len() % 61;
     let (result, flash) = apply::<1>(patch, patch.len().max(1), 512);
     let (chunked, chunked_flash) = apply::<32>(patch, chunk, 512);
-    // The chunk size and the read size must not change the result.
+    // The chunk size and the read size must not change the result or the
+    // flash, also after an error.
     assert_eq!(result, chunked);
+    assert_eq!(flash, chunked_flash);
     match result {
-        Ok(size) => {
-            assert_eq!(&flash[..size as usize], NEW);
-            assert_eq!(flash, chunked_flash);
-        }
+        Ok(size) => assert_eq!(&flash[..size as usize], NEW),
         // No flash operation can fail on this flash.
         Err(Error::OldRead(error) | Error::Verify(error)) => panic!("{error:?}"),
         Err(Error::Erase(error) | Error::Write(error)) => panic!("{error:?}"),

@@ -100,6 +100,11 @@ fn works_with_each_flash_geometry() {
     geometry(Flash::<64, 4, 4096>::with_image(&old), &mut flash, 1);
     assert_eq!(flash.data[..new.len()], new);
 
+    // The image does not end on a read of the new flash.
+    let mut flash = Flash::<32, 4, 4096>::dirty(new.len());
+    geometry(Old::with_image(&old), &mut flash, 256);
+    assert_eq!(flash.data[..new.len()], new);
+
     // A page larger than an erase block.
     let mut flash = Flash::<1, 4, 256>::dirty(new.len());
     geometry(Flash::<2, 1, 4096>::with_image(&old), &mut flash, 2048);

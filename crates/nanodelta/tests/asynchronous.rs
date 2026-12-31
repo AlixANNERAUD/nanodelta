@@ -170,3 +170,91 @@ fn refuses_all_calls_after_a_dropped_call() {
     assert_eq!(block_on(patcher.write(&patch)), Err(Error::Failed));
     assert_eq!(block_on(patcher.finish()), Err(Error::Failed));
 }
+
+#[test]
+fn reports_each_flash_error() {
+    reports_flash_errors::<1>();
+    reports_flash_errors::<32>();
+}
+
+fn reports_flash_errors<const R: usize>() {
+    let (old, new, patch) = case("small", "none");
+    let apply = |old_budget, new_budget| {
+        let mut old_flash = Flash::<R, 1, 4096>::with_image(&old);
+        old_flash.budget = old_budget;
+        let mut new_flash = New::dirty(1 << 16);
+        new_flash.budget = new_budget;
+        block_on(run_async(
+            old_flash,
+            &mut new_flash,
+            config(&old, &new),
+            &patch,
+            64,
+        ))
+    };
+    let other = NorFlashErrorKind::Other;
+
+    let mut budget = 0;
+    while let Err(error) = apply(budget, usize::MAX) {
+        assert_eq!(error, Error::OldRead(other), "{budget}");
+        budget += 1;
+    }
+    assert!(budget > 2, "{budget}");
+
+    let mut seen = Vec::new();
+    let mut budget = 0;
+    while let Err(error) = apply(usize::MAX, budget) {
+        seen.push(error);
+        budget += 1;
+    }
+    let expected = [
+        Error::Erase(other),
+        Error::Write(other),
+        Error::Verify(other),
+    ];
+    assert!(
+        seen.iter().all(|error| expected.contains(error)),
+        "{seen:?}"
+    );
+    assert!(
+        expected.iter().all(|error| seen.contains(error)),
+        "{seen:?}"
+    );
+}
+
+#[test]
+fn a_future_that_was_never_polled_does_nothing() {
+    let (old, new, patch) = case("small", "none");
+    let mut window = [0; 256];
+    let mut page = [0; 256];
+    let mut patcher = AsyncPatcher::new(
+        Slow(Old::with_image(&old)),
+        Slow(New::dirty(1 << 16)),
+        config(&old, &new),
+        &mut window,
+        &mut page,
+    )
+    .unwrap();
+    drop(patcher.write(&patch));
+    assert_eq!(block_on(patcher.write(&patch)), Ok(()));
+    assert_eq!(block_on(patcher.finish()), Ok(new.len() as u32));
+}
+
+#[test]
+fn reads_back_an_image_that_does_not_end_on_a_read() {
+    let (old, new, patch) = case("small", "none");
+    let mut flash = Flash::<32, 4, 4096>::dirty(new.len());
+    let mut window = [0; 256];
+    let mut page = [0; 256];
+    let mut patcher = AsyncPatcher::new(
+        Slow(Old::with_image(&old)),
+        Slow(&mut flash),
+        config(&old, &new),
+        &mut window,
+        &mut page,
+    )
+    .unwrap();
+    block_on(patcher.write(&patch)).unwrap();
+    assert_eq!(block_on(patcher.finish()), Ok(new.len() as u32));
+    assert_eq!(flash.data[..new.len()], new);
+}

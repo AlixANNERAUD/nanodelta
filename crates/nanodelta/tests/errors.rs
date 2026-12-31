@@ -64,7 +64,7 @@ fn accepts_a_hand_written_patch() {
 
 #[test]
 fn checks_each_size_before_it_uses_it() {
-    let cases: [(&[u8], PatchError); 10] = [
+    let cases: [(&[u8], PatchError); 11] = [
         (&patch(101, &[]), PatchError::NewImageTooLarge { size: 101 }),
         (&patch(-1, &[]), PatchError::Size),
         (&patch(1 << 32, &[]), PatchError::Size),
@@ -77,6 +77,10 @@ fn checks_each_size_before_it_uses_it() {
         (&patch(10, &[0, -1]), PatchError::Size),
         // Extra longer than the rest of the new image.
         (&patch(10, &[0, 0, 11]), PatchError::SegmentTooLong),
+        (
+            &patch(10, &[0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]),
+            PatchError::SegmentTooLong,
+        ),
         // Adjustment before and after the old image.
         (&patch(10, &[0, 0, 0, -1]), PatchError::OldImageOutOfRange),
         (&patch(10, &[0, 0, 0, 101]), PatchError::OldImageOutOfRange),
@@ -89,6 +93,15 @@ fn checks_each_size_before_it_uses_it() {
     for (data, expected) in cases {
         assert_eq!(applied(data), Err(Error::Patch(expected)), "{data:?}");
     }
+}
+
+#[test]
+fn accepts_an_integer_of_five_bytes() {
+    // The size, 10, with four bytes that add nothing.
+    let mut data = vec![0x00, 0x8a, 0x80, 0x80, 0x80, 0x00];
+    data.extend([0, 0, 10].iter().flat_map(|field| integer(*field)));
+    data.extend([0; 11]);
+    assert_eq!(apply(&[], &data, 10, &[0; 10]), Ok(10));
 }
 
 #[test]
@@ -319,6 +332,18 @@ mod heatshrink {
     }
 
     #[test]
+    fn refuses_a_padding_bit_that_is_not_zero() {
+        let [a, b, c] = start(1);
+        let mut data = patch(1, &[a, b, c, Literal(9), Literal(0)]);
+        assert_eq!(apply(&[], &data, 1, &[9]), Ok(1));
+        *data.last_mut().unwrap() |= 1;
+        assert_eq!(
+            apply(&[], &data, 1, &[9]),
+            Err(Error::Patch(PatchError::TrailingData))
+        );
+    }
+
+    #[test]
     fn refuses_an_invalid_header() {
         for header in [0x45, 0x4f, 0xc0, 0x01] {
             assert_eq!(
@@ -370,9 +395,15 @@ fn refuses_all_calls_after_an_error() {
 
 #[test]
 fn reports_each_flash_error() {
+    reports_flash_errors::<1>();
+    // Reads of the old image through an aligned block.
+    reports_flash_errors::<32>();
+}
+
+fn reports_flash_errors<const R: usize>() {
     let (old, new, data) = case("small", "none");
     for budget in 0.. {
-        let mut old_flash = Old::with_image(&old);
+        let mut old_flash = Flash::<R, 1, 4096>::with_image(&old);
         let mut new_flash = New::dirty(1 << 16);
         old_flash.budget = budget;
         match run(
@@ -395,7 +426,7 @@ fn reports_each_flash_error() {
         let mut new_flash = New::dirty(1 << 16);
         new_flash.budget = budget;
         match run(
-            Old::with_image(&old),
+            Flash::<R, 1, 4096>::with_image(&old),
             &mut new_flash,
             config(&old, &new),
             &data,

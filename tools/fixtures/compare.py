@@ -4,9 +4,10 @@
 
 Build `tools/apply` first: `cargo build --release` in that directory.
 
-`nanodelta` must never accept a patch that `detools` refuses, and it must never
-give another image. It can refuse a patch that `detools` accepts, for the
-reasons in `STRICTER` only.
+`nanodelta` must give the same image for each unchanged patch. It must never
+accept a patch that `detools` refuses, and it must never give another image. It
+can refuse a changed patch that `detools` accepts, for the reasons in `STRICTER`
+only, and a changed stream of an empty new image.
 """
 
 import hashlib
@@ -151,7 +152,10 @@ def main() -> None:
     outcomes = Counter()
     failures = []
     with ThreadPoolExecutor(max_workers=2) as pool:
-        for outcome, failure in pool.map(check, jobs):
+        for job, (outcome, failure) in zip(jobs, pool.map(check, jobs)):
+            # The first jobs are the unchanged patches.
+            if job[0] < len(SEEDS) and outcome != "same image":
+                failure = failure or f"{job[1]} {job[2]}, unchanged: {outcome}"
             outcomes[outcome] += 1
             if failure:
                 failures.append(failure)
