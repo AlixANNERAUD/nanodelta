@@ -12,4 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Patcher`, which rebuilds a new firmware image from the old image and a
   `sequential` `detools` patch.
 - `AsyncPatcher` (feature `async`).
+- `finish_with` and the `Sha256Hasher` trait, for a SHA-256 computation of the
+  caller.
 - `heatshrink` compression (feature `heatshrink`, on by default).

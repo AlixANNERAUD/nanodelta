@@ -50,6 +50,7 @@ jobs:
           cargo clippy --manifest-path tools/apply/Cargo.toml --all-targets -- -D warnings
           cargo clippy --manifest-path tools/fuzz/Cargo.toml --all-targets -- -D warnings
           cargo clippy --manifest-path tools/size/probe/Cargo.toml --target thumbv7em-none-eabihf --features decoder,heatshrink,async -- -D warnings
+          cargo clippy --manifest-path tools/size/probe/Cargo.toml --target thumbv7em-none-eabihf --features decoder,heatshrink,caller-sha256 -- -D warnings
 
       - name: Documentation
         run: cargo doc --workspace --no-deps --all-features

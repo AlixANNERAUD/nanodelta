@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use embedded_storage::nor_flash::{ErrorType, NorFlash, NorFlashErrorKind, ReadNorFlash};
-use nanodelta::{Config, Error, Patcher};
+use nanodelta::{Config, Error, Patcher, Sha256Hasher};
 use sha2::{Digest, Sha256};
 
 pub type Failure = Error<NorFlashErrorKind, NorFlashErrorKind>;
@@ -155,4 +155,28 @@ pub fn case(name: &str, patch: &str) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
         data(&format!("{name}/new.bin")),
         data(&format!("{name}/{patch}.patch")),
     )
+}
+
+/// Keeps the bytes that it gets, as a hardware engine would hash them.
+pub struct Recorder<'a>(pub &'a mut Vec<u8>);
+
+impl Sha256Hasher for Recorder<'_> {
+    fn update(&mut self, data: &[u8]) {
+        self.0.extend_from_slice(data);
+    }
+
+    fn finalize(self) -> [u8; 32] {
+        Sha256::digest(self.0).into()
+    }
+}
+
+/// Gives a value that is not the SHA-256 of its input.
+pub struct Wrong;
+
+impl Sha256Hasher for Wrong {
+    fn update(&mut self, _data: &[u8]) {}
+
+    fn finalize(self) -> [u8; 32] {
+        [0; 32]
+    }
 }

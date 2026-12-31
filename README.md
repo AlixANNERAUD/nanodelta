@@ -54,7 +54,43 @@ The library rebuilds an image. It does not do these tasks:
 > [!CAUTION]
 > Get the SHA-256 from a source that you trust, for example a signed manifest.
 > The library writes the flash while it reads the patch, and it checks the hash at the end.
-> If `finish` returns an error, the new area holds wrong data. Do not start it.
+> If `finish` or `finish_with` returns an error, the new area holds wrong data. Do not start it.
+
+## Your own SHA-256
+
+The software SHA-256 is most of the flash.
+If your chip has a SHA-256 engine, or your program already holds another implementation, give it to `finish_with`:
+
+```rust
+use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
+use nanodelta::{Error, Patcher, Sha256Hasher};
+use sha2::{Digest, Sha256};
+
+/// Stands for a hardware engine. Here, the `sha2` crate does the work.
+struct Engine(Sha256);
+
+impl Sha256Hasher for Engine {
+    fn update(&mut self, data: &[u8]) {
+        self.0.update(data);
+    }
+
+    fn finalize(self) -> [u8; 32] {
+        self.0.finalize().into()
+    }
+}
+
+fn finish<O: ReadNorFlash, N: NorFlash>(
+    patcher: Patcher<'_, O, N>,
+) -> Result<u32, Error<O::Error, N::Error>> {
+    patcher.finish_with(Engine(Sha256::new()))
+}
+```
+
+A program that never calls `finish` does not contain the software SHA-256.
+
+- The patcher trusts the result of your implementation. Test it: a wrong one can accept a wrong image.
+- `update` and `finalize` are synchronous and return no error, also with `AsyncPatcher`. If your engine fails, return zeros from `finalize`: the result is then `HashMismatch`.
+- The patcher can drop your implementation without a call of `finalize`. Release the engine in `Drop`.
 
 ## Flash and buffers
 
@@ -70,20 +106,21 @@ The library rebuilds an image. It does not do these tasks:
 
 A patch that ends early is an error. A byte after the end of the patch is an error.
 After an error, the patcher refuses all calls.
-A wrong old image is found only by `finish`, after the new area holds the wrong result.
+A wrong old image is found only by `finish` or `finish_with`, after the new area holds the wrong result.
 The patcher also limits the groups of segments that add no byte: 64, and one more for each 8 bytes of the new image. This bounds the work of a hostile patch. Patches from `bsdiff`, the default algorithm of `detools`, stay below the limit.
 
 An interrupted update starts again from the first byte of the patch. The old image did not change, so this is safe. The library saves no state.
 
 ## Flash and RAM
 
-Measured on 2026-12-31 with `rustc` 1.100.0, `opt-level = "s"`, LTO, one codegen unit and `panic = "abort"`. All sizes are in bytes.
+Measured on 2027-01-01 with `rustc` 1.100.0, `opt-level = "s"`, LTO, one codegen unit and `panic = "abort"`. All sizes are in bytes.
 
 | Program                             | Thumb flash | RISC-V flash | Thumb stack | RISC-V stack |
 |-------------------------------------|------------:|-------------:|------------:|-------------:|
 | `Patcher` without `heatshrink`      |       11512 |        15544 |         744 |          864 |
 | `Patcher`                           |       11886 |        16174 |         784 |          896 |
 | `AsyncPatcher`                      |       12350 |        16728 |        1392 |         1520 |
+| `Patcher` with your own SHA-256     |        3818 |         3648 |         584 |          592 |
 | `Patcher` with compact SHA-256      |        5222 |         4940 |         968 |          952 |
 
 Thumb is `thumbv7em-none-eabihf`. RISC-V is `riscv32imc-unknown-none-elf`.
@@ -95,6 +132,7 @@ With a read size above 1 for `old`, the patcher reads through a block of 64 byte
 - Stack does not include your buffers: here 256 bytes of window and 1024 bytes of page.
 
 SHA-256 is most of the flash: 7280 bytes on Thumb and 12028 bytes on RISC-V.
+The row with your own SHA-256 uses [`finish_with`](#your-own-sha-256). Its numbers do not include your implementation.
 The last row makes the [`sha2`](https://docs.rs/sha2) crate smaller. Only the final application can set this:
 
 ```sh

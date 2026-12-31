@@ -53,6 +53,7 @@ mod asynch;
 mod blocking;
 mod decoder;
 mod error;
+mod hasher;
 #[cfg(feature = "heatshrink")]
 mod heatshrink;
 
@@ -60,6 +61,7 @@ mod heatshrink;
 pub use asynch::AsyncPatcher;
 pub use blocking::Patcher;
 pub use error::{Error, PatchError, SetupError};
+pub use hasher::Sha256Hasher;
 
 /// Compiles the example of the README with the tests.
 #[cfg(doctest)]

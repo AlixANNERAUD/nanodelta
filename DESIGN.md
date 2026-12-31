@@ -20,11 +20,11 @@ define a format.
 | Limits | The wrapper must add the size limit and the hash     | Checks are part of the decoder                |
 | Work   | Bindings, build script, callbacks, two languages     | A format of six fields and LZSS               |
 
-The Rust decoder is larger. Without the `sha2` symbols it is 4606 bytes on
-Thumb. Those symbols are only a part of the SHA-256 code, so the decoder is
-less than twice the size of the C decoder. The format is small and the patch is hostile
-input, so the choice is the Rust decoder. `tools/size` measures both. The C
-decoder does not check the hash or the new size, and writes without erasing.
+The Rust decoder is larger. With a SHA-256 computation of the caller, it is
+3818 bytes on Thumb, about 1.6 times the size of the C decoder. The format is
+small and the patch is hostile input, so the choice is the Rust decoder.
+`tools/size` measures both. The C decoder does not check the hash or the new
+size, and writes without erasing.
 
 The crate also has its own `heatshrink` decoder. `heatshrink` 0.2.0 needs the
 whole input in memory. `embedded-heatshrink` 0.1.0 needs `alloc`.
@@ -40,12 +40,30 @@ impl<O: ReadNorFlash, N: NorFlash> Patcher<'_, O, N> {
     pub fn new(old: O, new: N, config: Config, window: &mut [u8], page: &mut [u8]) -> Result<Self, _>;
     pub fn write(&mut self, patch: &[u8]) -> Result<(), _>; // Chunks of any size.
     pub fn finish(self) -> Result<u32, _>;                  // Size of the new image.
+    pub fn finish_with<H: Sha256Hasher>(self, hasher: H) -> Result<u32, _>;
 }
+
+pub trait Sha256Hasher { fn update(&mut self, data: &[u8]); fn finalize(self) -> [u8; 32]; }
 ```
 
 `AsyncPatcher` (feature `async`) has the same functions with the
 `embedded-storage-async` traits. Both drive one core that does no input or
 output, so there is only one decoder. Feature `heatshrink` is on by default.
+
+## SHA-256 of the caller
+
+The software SHA-256 is most of the flash, and many microcontrollers have a
+SHA-256 engine. The patcher computes the hash only at the end, so `finish_with`
+takes the implementation there. The patcher type gets no parameter, and the
+caller holds the engine only during this call. The `sha2` crate stays a
+dependency: the linker removes its code from a program that does not call
+`finish`, and `tools/size` checks this for `Patcher`.
+
+The trait returns no error. An engine that fails returns a value that does not
+match, so the result is `HashMismatch`. This keeps `Error` as it is.
+
+The trait is part of this crate. The traits of the `digest` crate would make its
+version a part of the public interface.
 
 ## Rules
 

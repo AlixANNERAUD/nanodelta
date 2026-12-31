@@ -163,7 +163,25 @@ fn apply(parameters: &mut Parameters, old: Flash, new: Flash, buffers: Buffers) 
     for chunk in patch.chunks(CHUNK) {
         patcher.write(chunk).ok()?;
     }
-    patcher.finish().ok()
+    #[cfg(not(feature = "caller-sha256"))]
+    return patcher.finish().ok();
+    #[cfg(feature = "caller-sha256")]
+    return patcher.finish_with(Engine).ok();
+}
+
+/// A hasher without code of its own, so that the measure only holds the
+/// decoder. It stands for a hardware engine, and returns the expected value.
+#[cfg(feature = "caller-sha256")]
+struct Engine;
+
+#[cfg(feature = "caller-sha256")]
+impl nanodelta::Sha256Hasher for Engine {
+    fn update(&mut self, _data: &[u8]) {}
+
+    fn finalize(self) -> [u8; 32] {
+        // SAFETY: `run.py` writes the parameters before the start.
+        unsafe { core::ptr::addr_of!((*PARAMETERS).sha256).read_volatile() }
+    }
 }
 
 #[cfg(feature = "async")]

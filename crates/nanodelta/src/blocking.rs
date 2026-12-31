@@ -2,7 +2,7 @@ use embedded_storage::nor_flash::{NorFlash, ReadNorFlash};
 use sha2::{Digest, Sha256};
 
 use crate::decoder::{BLOCK, Decoder, Geometry, Step, aligned_read};
-use crate::{Config, Error, PatchError};
+use crate::{Config, Error, PatchError, Sha256Hasher};
 
 /// Rebuilds a new image in `new` from the image in `old` and a patch.
 ///
@@ -79,7 +79,42 @@ impl<'a, O: ReadNorFlash, N: NorFlash> Patcher<'a, O, N> {
     /// SHA-256. Returns the size of the new image.
     ///
     /// On an error, do not start the new image.
+    ///
+    /// The SHA-256 is computed in software, with the `sha2` crate. See
+    /// [`finish_with`](Self::finish_with) to supply another computation.
     pub fn finish(mut self) -> Result<u32, Error<O::Error, N::Error>> {
+        let size = self.write_last_page()?;
+        // Created after the write: the state is large, and stays off the stack
+        // during the write.
+        let mut hash = Sha256::new();
+        self.read_back(size, |part| hash.update(part))?;
+        if hash.finalize().as_slice() != self.decoder.sha256() {
+            return Err(Error::HashMismatch);
+        }
+        Ok(size)
+    }
+
+    /// [`finish`](Self::finish), with the SHA-256 computation of the caller.
+    ///
+    /// A program that calls only this function does not contain the software
+    /// SHA-256.
+    ///
+    /// On an error, do not start the new image.
+    pub fn finish_with<H: Sha256Hasher>(
+        mut self,
+        mut hasher: H,
+    ) -> Result<u32, Error<O::Error, N::Error>> {
+        let size = self.write_last_page()?;
+        self.read_back(size, |part| hasher.update(part))?;
+        if hasher.finalize() != *self.decoder.sha256() {
+            return Err(Error::HashMismatch);
+        }
+        Ok(size)
+    }
+
+    /// Ends the patch and writes the last page. Returns the size of the new
+    /// image.
+    fn write_last_page(&mut self) -> Result<u32, Error<O::Error, N::Error>> {
         if !self.decoder.begin() {
             return Err(Error::Failed);
         }
@@ -87,7 +122,15 @@ impl<'a, O: ReadNorFlash, N: NorFlash> Patcher<'a, O, N> {
         if self.decoder.has_page() {
             self.write_page()?;
         }
-        let mut hash = Sha256::new();
+        Ok(size)
+    }
+
+    /// Gives the new image in flash to `hash`, in order and in parts.
+    fn read_back(
+        &mut self,
+        size: u32,
+        mut hash: impl FnMut(&[u8]),
+    ) -> Result<(), Error<O::Error, N::Error>> {
         let mut offset = 0;
         while offset < size {
             let page = &mut *self.decoder.page;
@@ -96,13 +139,10 @@ impl<'a, O: ReadNorFlash, N: NorFlash> Patcher<'a, O, N> {
             // `new` checked that the page size is a multiple of the read size.
             let block = page.get_mut(..read).ok_or(PatchError::Incomplete)?;
             self.new.read(offset, block).map_err(Error::Verify)?;
-            hash.update(block.get(..len).unwrap_or_default());
+            hash(block.get(..len).unwrap_or_default());
             offset += len as u32;
         }
-        if hash.finalize().as_slice() != self.decoder.sha256() {
-            return Err(Error::HashMismatch);
-        }
-        Ok(size)
+        Ok(())
     }
 
     fn read_old(&mut self, offset: u32, len: usize) -> Result<(), Error<O::Error, N::Error>> {
