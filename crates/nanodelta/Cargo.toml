@@ -11,7 +11,7 @@ documentation = "https://docs.rs/nanodelta"
 readme = "README.md"
 keywords = ["firmware", "ota", "delta", "embedded", "no-std"]
 categories = ["embedded", "no-std", "no-std::no-alloc", "compression"]
-exclude = ["tests/data"]
+exclude = ["tests"]
 
 [features]
 default = ["heatshrink"]
@@ -31,6 +31,3 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-sha2.workspace = true
